@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe - Alfaro</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+
+body{
+    background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    color:white;
+    animation:fadeIn 1.5s ease;
+}
+
+@keyframes fadeIn{
+    from{opacity:0;transform:scale(0.9)}
+    to{opacity:1;transform:scale(1)}
+}
+
+.container{
+    background:#111;
+    padding:20px;
+    border-radius:15px;
+    width:330px;
+    text-align:center;
+    box-shadow:0 0 20px rgba(0,0,0,.8);
+}
+
+.creator{font-size:12px;opacity:.7;margin-bottom:10px}
+
+select,button{
+    width:100%;
+    padding:8px;
+    margin:5px 0;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+button{background:#00adb5;font-weight:bold}
+button:hover{background:#00fff5}
+
+.score{
+    display:flex;
+    justify-content:space-between;
+    margin:10px 0;
+    font-size:14px;
+}
+
+.board{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+}
+
+.cell{
+    width:95px;
+    height:95px;
+    background:#222;
+    border-radius:10px;
+    font-size:48px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    cursor:pointer;
+    transition:.3s;
+}
+
+.cell:hover{background:#333}
+
+.x{color:red;animation:pop .3s}
+.o{color:#00aaff;animation:pop .3s}
+
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+.win{animation:glow 1s infinite alternate}
+@keyframes glow{from{box-shadow:0 0 5px lime}to{box-shadow:0 0 20px lime}}
+
+.status{margin-top:10px;min-height:20px;font-weight:bold}
+.footer{font-size:11px;opacity:.6;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Tic Tac Toe</h2>
+    <div class="creator">Pembuat game adalah Alfaro</div>
+
+    <select id="mode">
+        <option value="friend">Lawan Teman</option>
+        <option value="ai">Lawan AI</option>
+    </select>
+
+    <select id="difficulty">
+        <option value="easy">Easy</option>
+        <option value="normal">Normal</option>
+        <option value="hard">Hard</option>
+        <option value="extreme">Extreme</option>
+    </select>
+
+    <button onclick="resetGame()">Mulai / Reset</button>
+
+    <div class="score">
+        <div>X: <span id="sx">0</span></div>
+        <div>O: <span id="so">0</span></div>
+        <div>Draw: <span id="sd">0</span></div>
+    </div>
+
+    <div class="board" id="board"></div>
+    <div class="status" id="status"></div>
+    <div class="footer">© Alfaro</div>
+</div>
+
+<script>
+// ===== SOUND EFFECT =====
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSound(freq,duration){
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value=freq;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+duration);
+    osc.stop(ctx.currentTime+duration);
+}
+
+function soundClick(){playSound(500,0.1)}
+function soundWin(){playSound(800,0.5)}
+function soundLose(){playSound(200,0.5)}
+function soundDraw(){playSound(400,0.3)}
+
+// ===== GAME LOGIC =====
+const boardEl=document.getElementById("board");
+const statusEl=document.getElementById("status");
+const modeEl=document.getElementById("mode");
+const diffEl=document.getElementById("difficulty");
+
+let board,current,gameOver;
+let sx=0,so=0,sd=0;
+
+const winPattern=[
+[0,1,2],[3,4,5],[6,7,8],
+[0,3,6],[1,4,7],[2,5,8],
+[0,4,8],[2,4,6]
+];
+
+function init(){
+    board=Array(9).fill("");
+    current="X";
+    gameOver=false;
+    boardEl.innerHTML="";
+    statusEl.textContent="Giliran X";
+
+    for(let i=0;i<9;i++){
+        let c=document.createElement("div");
+        c.className="cell";
+        c.onclick=()=>move(i,c);
+        boardEl.appendChild(c);
+    }
+}
+
+function move(i,c){
+    if(board[i]||gameOver)return;
+    soundClick();
+    board[i]=current;
+    c.textContent=current;
+    c.classList.add(current.toLowerCase());
+
+    if(checkWin()){
+        gameOver=true;
+        statusEl.textContent=current+" MENANG!";
+        current==="X"?sx++:so++;
+        updateScore();
+        soundWin();
+        return;
+    }
+
+    if(board.every(v=>v)){
+        gameOver=true;
+        statusEl.textContent="DRAW!";
+        sd++;
+        updateScore();
+        soundDraw();
+        return;
+    }
+
+    current=current==="X"?"O":"X";
+    statusEl.textContent="Giliran "+current;
+
+    if(modeEl.value==="ai"&&current==="O"){
+        setTimeout(aiMove,500);
+    }
+}
+
+function checkWin(){
+    return winPattern.some(p=>{
+        if(board[p[0]]&&board[p[0]]===board[p[1]]&&board[p[1]]===board[p[2]]){
+            p.forEach(i=>boardEl.children[i].classList.add("win"));
+            return true;
+        }
+    });
+}
+
+function aiMove(){
+    let empty=board.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+    let m=empty[Math.floor(Math.random()*empty.length)];
+    move(m,boardEl.children[m]);
+}
+
+function updateScore(){
+    sxEl.textContent=sx;
+    soEl.textContent=so;
+    sdEl.textContent=sd;
+}
+
+const sxEl=document.getElementById("sx");
+const soEl=document.getElementById("so");
+const sdEl=document.getElementById("sd");
+
+function resetGame(){init()}
+init();
+</script>
+</body>
+</html>
